@@ -28,24 +28,26 @@ const aberto = (r) => Number(r.valor) - Number(r.valor_recebido || 0);
 export default function App() {
   const [sessao, setSessao] = useState(null);
   const [carregando, setCarregando] = useState(true);
+  const [telaLogin, setTelaLogin] = useState(false);
 
   useEffect(() => {
     if (!configurado) { setCarregando(false); return; }
     supabase.auth.getSession().then(({ data }) => { setSessao(data.session); setCarregando(false); });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSessao(s));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { setSessao(s); if (s) setTelaLogin(false); });
     return () => sub.subscription.unsubscribe();
   }, []);
 
   if (!configurado) return <Aviso texto="Faltam as variáveis VITE_SUPABASE_URL e VITE_SUPABASE_KEY na Vercel." />;
   if (carregando) return <Aviso texto="Carregando..." />;
-  return sessao ? <Painel email={sessao.user.email} /> : <Login />;
+  if (telaLogin && !sessao) return <Login onVoltar={() => setTelaLogin(false)} />;
+  return <Painel email={sessao?.user?.email} onEntrar={() => setTelaLogin(true)} />;
 }
 
 function Aviso({ texto }) {
   return <div className="centro"><img src={logo} alt="Get IT" className="logo-login" /><p>{texto}</p></div>;
 }
 
-function Login() {
+function Login({ onVoltar }) {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState("");
@@ -66,6 +68,7 @@ function Login() {
         <label>Senha<input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required /></label>
         {erro && <p className="erro">{erro}</p>}
         <button disabled={enviando}>{enviando ? "Entrando..." : "Entrar"}</button>
+        <button type="button" className="voltar" onClick={onVoltar}>← Voltar ao painel</button>
         <p className="rodape">Projeto de portfólio · dados fictícios</p>
       </form>
     </div>
@@ -75,7 +78,7 @@ function Login() {
 /* ---------- painel ---------- */
 const ABAS = ["Visão geral", "Contas a receber", "Contas a pagar", "Inadimplência", "Fluxo de caixa"];
 
-function Painel({ email }) {
+function Painel({ email, onEntrar }) {
   const [aba, setAba] = useState(ABAS[0]);
   const [d, setD] = useState(null);
   const [erro, setErro] = useState("");
@@ -102,7 +105,9 @@ function Painel({ email }) {
       <header className="topo">
         <img src={logoEscuro} alt="Get IT" className="logo-topo" />
         <nav>{ABAS.map((a) => <button key={a} className={a === aba ? "ativa" : ""} onClick={() => setAba(a)}>{a}</button>)}</nav>
-        <div className="usuario"><span>{email}</span><button onClick={() => supabase.auth.signOut()}>Sair</button></div>
+        <div className="usuario">{email
+          ? <><span>{email}</span><button onClick={() => supabase.auth.signOut()}>Sair</button></>
+          : <><span>Modo visitante · dados fictícios</span><button onClick={onEntrar}>Entrar</button></>}</div>
       </header>
       <main>
         {erro && <p className="erro">Erro ao ler os dados: {erro}</p>}

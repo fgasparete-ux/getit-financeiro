@@ -69,3 +69,4 @@ tbody tr:hover { background: #FAF8F3; }
   .usuario span { display: none; }
   .filtro select { min-width: 150px; }
 }
+.login-card .voltar { background: none; color: #BFA06A; border: 0; padding: 4px; font-weight: 500; font-size: 14px; margin-top: 0; }
