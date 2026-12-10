@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase, configurado } from "./supabase";
+import logo from "./logo.svg";
+import logoEscuro from "./logo-escuro.svg";
 import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip,
   CartesianGrid, Legend, ReferenceLine,
@@ -40,7 +42,7 @@ export default function App() {
 }
 
 function Aviso({ texto }) {
-  return <div className="centro"><img src="/logo.svg" alt="Get IT" className="logo-login" /><p>{texto}</p></div>;
+  return <div className="centro"><img src={logo} alt="Get IT" className="logo-login" /><p>{texto}</p></div>;
 }
 
 function Login() {
@@ -57,7 +59,7 @@ function Login() {
   return (
     <div className="login-fundo">
       <form className="login-card" onSubmit={entrar}>
-        <img src="/logo-escuro.svg" alt="Get IT" className="logo-login" />
+        <img src={logoEscuro} alt="Get IT" className="logo-login" />
         <h1>Gestão Financeira</h1>
         <p className="sub">Acesso restrito</p>
         <label>E-mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
@@ -98,7 +100,7 @@ function Painel({ email }) {
   return (
     <div>
       <header className="topo">
-        <img src="/logo-escuro.svg" alt="Get IT" className="logo-topo" />
+        <img src={logoEscuro} alt="Get IT" className="logo-topo" />
         <nav>{ABAS.map((a) => <button key={a} className={a === aba ? "ativa" : ""} onClick={() => setAba(a)}>{a}</button>)}</nav>
         <div className="usuario"><span>{email}</span><button onClick={() => supabase.auth.signOut()}>Sair</button></div>
       </header>
