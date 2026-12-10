@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, configurado } from "./supabase";
 import logoEscuro from "./logo-escuro.svg";
+import logoClaro from "./logo.svg";
 import {
   ResponsiveContainer, ComposedChart, AreaChart, Area, Line, Bar, BarChart, XAxis, YAxis, Tooltip,
   CartesianGrid, ReferenceLine, Cell, Treemap, RadialBarChart, RadialBar, PolarAngleAxis,
@@ -8,8 +9,8 @@ import {
 
 /* ---------- paleta e formatação ---------- */
 const C = {
-  ouro: "#C9A96E", ouroClaro: "#E8D5A8", marfim: "#F2EDE4", cinza: "#8C857A", linha: "#2A2724",
-  superficie: "#1C1A18", verde: "#7FB38F", coral: "#E07A5F", azul: "#8FA7C7",
+  ouro: "#B08A4A", ouroClaro: "#D9BC86", escuro: "#1C1B19", cinza: "#8A8378", linha: "#ECE7DE",
+  despesa: "#D6CFC3", verde: "#4E8F64", coral: "#D0603F", azul: "#5D7FA8",
 };
 const brl = (v) => (v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const curto = (v) => {
@@ -66,7 +67,7 @@ export default function App() {
 }
 
 function Tela({ texto }) {
-  return <div className="tela"><img src={logoEscuro} alt="Get IT" height="44" /><p>{texto}</p></div>;
+  return <div className="tela"><img src={logoClaro} alt="Get IT" height="44" /><p>{texto}</p></div>;
 }
 
 function Login({ onVoltar }) {
@@ -87,7 +88,7 @@ function Login({ onVoltar }) {
         </svg>
       </div>
       <form className="login-card" onSubmit={entrar}>
-        <img src={logoEscuro} alt="Get IT" height="40" />
+        <img src={logoClaro} alt="Get IT" height="40" />
         <h1>Área restrita</h1>
         <p className="suave">Entre para acessar a gestão financeira completa.</p>
         <label>E-mail<input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
@@ -160,7 +161,10 @@ function Painel({ email, onEntrar }) {
       </aside>
       <main className="conteudo">
         <header className="topo">
-          <div><h1>{titulo}</h1><p className="suave">{sub}</p></div>
+          <div className="topo-titulo">
+            <span className="topo-icone" key={aba}><IconeAnimado tipo={{ visao: "barras", receber: "ok", pagar: "relogio", inad: "alerta", caixa: "sobe" }[aba]} tam={30} /></span>
+            <div><h1>{titulo}</h1><p className="suave">{sub}</p></div>
+          </div>
           <div className="selo"><span className="ponto" />Dados fictícios, posição de 01/12/2026</div>
         </header>
         {erro && <div className="aviso-erro" role="alert">Não foi possível ler os dados ({erro}). Recarregue a página em alguns instantes.</div>}
@@ -172,6 +176,35 @@ function Painel({ email, onEntrar }) {
         {d && aba === "caixa" && <Caixa d={d} />}
         <footer className="rodape">Get IT é uma empresa fictícia. Projeto de portfólio de Fernanda Gasparete, feito com React, Supabase e Vercel.</footer>
       </main>
+    </div>
+  );
+}
+
+
+/* ---------- ícones animados (mudam com o filtro, o cenário e a aba) ---------- */
+const TIPO_STATUS = {
+  "Recebido": "ok", "Pago": "ok", "Recuperado": "ok",
+  "A vencer": "relogio", "Em negociação": "relogio",
+  "Recebido com atraso": "ampulheta", "Pago com atraso": "ampulheta", "Acordo em andamento": "ampulheta",
+  "Vencido": "alerta", "Em cobrança": "alerta", "Perda": "alerta", "Em cobrança judicial": "alerta",
+};
+function IconeAnimado({ tipo, tam = 40 }) {
+  const p = { width: tam, height: tam, viewBox: "0 0 48 48", fill: "none", strokeWidth: 2.6, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
+  if (tipo === "ok") return <svg {...p} className="ia ia-ok"><circle cx="24" cy="24" r="19" className="ia-anel" /><path d="M15 25l6 6 12-13" className="ia-traco" /></svg>;
+  if (tipo === "relogio") return <svg {...p} className="ia ia-relogio"><circle cx="24" cy="24" r="18" className="ia-anel" /><path d="M24 24V13" className="ia-ponteiro" /><path d="M24 24h7" className="ia-ponteiro2" /></svg>;
+  if (tipo === "ampulheta") return <svg {...p} className="ia ia-ampulheta"><g className="ia-gira"><path d="M15 8h18M15 40h18M17 8c0 10 14 10 14 16S17 30 17 40M31 8c0 10-14 10-14 16s14 6 14 16" /></g></svg>;
+  if (tipo === "alerta") return <svg {...p} className="ia ia-alerta"><g className="ia-treme"><path d="M24 7L4 41h40L24 7z" /><path d="M24 19v10M24 35v.5" /></g></svg>;
+  if (tipo === "sobe") return <svg {...p} className="ia ia-sobe"><path d="M6 36l12-12 8 8 16-18" className="ia-traco" /><path d="M32 14h10v10" className="ia-traco" /></svg>;
+  if (tipo === "desce") return <svg {...p} className="ia ia-desce"><path d="M6 12l12 12 8-8 16 18" className="ia-traco" /><path d="M32 34h10V24" className="ia-traco" /></svg>;
+  if (tipo === "estavel") return <svg {...p} className="ia ia-estavel"><path d="M6 30c6-8 10-8 16-2s10 6 20-4" className="ia-traco" /></svg>;
+  return <svg {...p} className="ia ia-barras"><rect x="8" y="22" width="7" height="18" rx="2" /><rect x="20.5" y="12" width="7" height="28" rx="2" /><rect x="33" y="17" width="7" height="23" rx="2" /></svg>;
+}
+function ChipFiltro({ status, qtd, total, rotulo }) {
+  const tipo = status ? TIPO_STATUS[status] || "lista" : "lista";
+  return (
+    <div className={"chip-filtro t-" + tipo} key={status || "todos"}>
+      <IconeAnimado tipo={tipo} tam={34} />
+      <div><b>{qtd} {rotulo}</b><span>{status ? `com status ${status.toLowerCase()}` : "em todos os status"}, {curto(total)}</span></div>
     </div>
   );
 }
@@ -255,8 +288,8 @@ function GraficoCaixa({ fluxo, altura = 340 }) {
     <ResponsiveContainer width="100%" height={altura}>
       <ComposedChart data={serie} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
         <defs>
-          <linearGradient id="gReal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.ouro} stopOpacity=".45" /><stop offset="1" stopColor={C.ouro} stopOpacity="0" /></linearGradient>
-          <linearGradient id="gFaixa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.ouroClaro} stopOpacity=".22" /><stop offset="1" stopColor={C.coral} stopOpacity=".12" /></linearGradient>
+          <linearGradient id="gReal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.ouro} stopOpacity=".32" /><stop offset="1" stopColor={C.ouro} stopOpacity="0" /></linearGradient>
+          <linearGradient id="gFaixa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.ouroClaro} stopOpacity=".35" /><stop offset="1" stopColor={C.coral} stopOpacity=".14" /></linearGradient>
         </defs>
         <CartesianGrid vertical={false} stroke={C.linha} />
         <XAxis dataKey="nome" {...eixo} />
@@ -267,7 +300,7 @@ function GraficoCaixa({ fluxo, altura = 340 }) {
         <Area dataKey="faixa" name="Faixa de cenários" stroke="none" fill="url(#gFaixa)" isAnimationActive={false} />
         <Area dataKey="Realizado" name="Realizado" stroke={C.ouro} strokeWidth={2.5} fill="url(#gReal)" isAnimationActive={false} dot={false} />
         <Line dataKey="Otimista" name="Otimista" stroke={C.verde} strokeWidth={1.5} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
-        <Line dataKey="Base" name="Base" stroke={C.ouroClaro} strokeWidth={2.5} dot={false} isAnimationActive={false} />
+        <Line dataKey="Base" name="Base" stroke={C.escuro} strokeWidth={2.5} dot={false} isAnimationActive={false} />
         <Line dataKey="Pessimista" name="Pessimista" stroke={C.coral} strokeWidth={1.5} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
       </ComposedChart>
     </ResponsiveContainer>
@@ -314,7 +347,7 @@ function Visao({ d, ir }) {
           )}
         </div>
         <GraficoCaixa fluxo={d.fluxo} />
-        <Legenda itens={[["Realizado", C.ouro], ["Base", C.ouroClaro], ["Otimista", C.verde, 1], ["Pessimista", C.coral, 1], ["Faixa entre cenários", C.ouroClaro, 1]]} />
+        <Legenda itens={[["Realizado", C.ouro], ["Base", C.escuro], ["Otimista", C.verde, 1], ["Pessimista", C.coral, 1], ["Faixa entre cenários", C.ouroClaro, 1]]} />
       </section>
       <div className="pilha">
         <Kpi titulo="A receber em aberto" valor={aReceber} nota={`${abertoR.length} faturas, incluindo vencidas`} />
@@ -329,22 +362,22 @@ function Visao({ d, ir }) {
       <Bloco titulo="Receita e despesa por mês" nota="Por competência, em 2026" classe="largo">
         <ResponsiveContainer width="100%" height={260}>
           <ComposedChart data={mensal} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
-            <defs><linearGradient id="gRec" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.ouro} stopOpacity=".9" /><stop offset="1" stopColor={C.ouro} stopOpacity=".35" /></linearGradient></defs>
+            <defs><linearGradient id="gRec" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.ouro} stopOpacity="1" /><stop offset="1" stopColor={C.ouroClaro} stopOpacity=".7" /></linearGradient></defs>
             <CartesianGrid vertical={false} stroke={C.linha} />
             <XAxis dataKey="nome" {...eixo} /><YAxis {...eixo} tickFormatter={curto} width={78} />
-            <Tooltip content={<Dica />} cursor={{ fill: "rgba(201,169,110,.06)" }} />
+            <Tooltip content={<Dica />} cursor={{ fill: "rgba(176,138,74,.07)" }} />
             <Bar dataKey="Receita" fill="url(#gRec)" radius={[6, 6, 0, 0]} maxBarSize={26} isAnimationActive={false} />
-            <Bar dataKey="Despesa" fill="#4A4540" radius={[6, 6, 0, 0]} maxBarSize={26} isAnimationActive={false} />
+            <Bar dataKey="Despesa" fill={C.despesa} radius={[6, 6, 0, 0]} maxBarSize={26} isAnimationActive={false} />
             <Line dataKey="Margem" stroke={C.verde} strokeWidth={2} dot={{ r: 3, fill: C.verde }} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
-        <Legenda itens={[["Receita", C.ouro], ["Despesa", "#4A4540"], ["Margem", C.verde]]} />
+        <Legenda itens={[["Receita", C.ouro], ["Despesa", C.despesa], ["Margem", C.verde]]} />
       </Bloco>
       <Bloco titulo="Maiores clientes" nota={`Os 5 maiores somam ${pct(top5, 0)} do faturamento de 2026`}>
         <Barras itens={topCli.slice(0, 8)} total={fat} />
       </Bloco>
       <Bloco titulo="Maiores fornecedores" nota="Gastos lançados em 2026">
-        <Barras itens={agrupar(d.cp.filter((r) => r.competencia.startsWith("2026")), "fornecedor", (r) => r.valor).slice(0, 8)} cor="#6B645B" />
+        <Barras itens={agrupar(d.cp.filter((r) => r.competencia.startsWith("2026")), "fornecedor", (r) => r.valor).slice(0, 8)} cor={C.escuro} />
       </Bloco>
     </div>
   );
@@ -368,6 +401,7 @@ function Receber({ d }) {
         <Filtro rotulo="Status" valor={f.status} opcoes={opc(d.cr, (r) => r.status)} onChange={(v) => setF({ ...f, status: v })} />
         <Filtro rotulo="Segmento" valor={f.segmento} opcoes={opc(d.cr, (r) => r.segmento)} onChange={(v) => setF({ ...f, segmento: v })} />
         <Filtro rotulo="Cliente" valor={f.cliente} opcoes={opc(d.cr, (r) => r.cliente)} onChange={(v) => setF({ ...f, cliente: v })} />
+        <ChipFiltro status={f.status} qtd={linhas.length} total={fat} rotulo="faturas" />
       </div>
       <div className="kpis">
         <Kpi titulo="Faturado" valor={fat} nota={`${linhas.length} faturas`} />
@@ -381,13 +415,13 @@ function Receber({ d }) {
             <CartesianGrid vertical={false} stroke={C.linha} />
             <XAxis dataKey="nome" {...eixo} /><YAxis yAxisId="v" {...eixo} tickFormatter={curto} width={78} />
             <YAxis yAxisId="t" orientation="right" {...eixo} domain={[0, 1]} tickFormatter={(v) => pct(v, 0)} width={44} />
-            <Tooltip content={<Dica fmt={(v) => (v <= 1 ? pct(v) : brl(v))} />} cursor={{ fill: "rgba(201,169,110,.06)" }} />
-            <Bar yAxisId="v" dataKey="Faturado" fill="#4A4540" radius={[6, 6, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+            <Tooltip content={<Dica fmt={(v) => (v <= 1 ? pct(v) : brl(v))} />} cursor={{ fill: "rgba(176,138,74,.07)" }} />
+            <Bar yAxisId="v" dataKey="Faturado" fill={C.despesa} radius={[6, 6, 0, 0]} maxBarSize={22} isAnimationActive={false} />
             <Bar yAxisId="v" dataKey="Recebido" fill={C.ouro} radius={[6, 6, 0, 0]} maxBarSize={22} isAnimationActive={false} />
             <Line yAxisId="t" dataKey="taxa" name="Taxa de recebimento" stroke={C.verde} strokeWidth={2} dot={false} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
-        <Legenda itens={[["Faturado", "#4A4540"], ["Recebido", C.ouro], ["Taxa de recebimento", C.verde]]} />
+        <Legenda itens={[["Faturado", C.despesa], ["Recebido", C.ouro], ["Taxa de recebimento", C.verde]]} />
       </Bloco>
       <Bloco>
         <Tabela linhas={linhas} colunas={[
@@ -402,15 +436,16 @@ function Receber({ d }) {
 }
 
 /* ---------- Contas a pagar ---------- */
-const CORES_CAT = [C.ouro, "#B08D57", C.ouroClaro, "#8A7350", "#6B645B", "#A39B8F", "#55504A", "#C7B48C", "#7E6A4C", "#948B7E", "#3F3B37", "#D9C49A", "#625A50"];
+const CORES_CAT = ["#1C1B19", "#B08A4A", "#D9BC86", "#3A3733", "#C9B48E", "#8A8378", "#E8DCC4", "#5C574F", "#A08254", "#BDB5A8", "#2B2926", "#EFE6D4", "#6F685E"];
+const ESCUROS = new Set([0, 1, 3, 5, 7, 8, 10, 12]);
 function Celula(props) {
   const { x, y, width, height, index, name, value } = props;
   if (width < 2 || height < 2) return null;
   return (
     <g>
-      <rect x={x} y={y} width={width} height={height} rx={8} fill={CORES_CAT[index % CORES_CAT.length]} stroke="#141312" strokeWidth={3} />
-      {width > 90 && height > 44 && <><text x={x + 12} y={y + 22} fill="#141312" fontSize={13} fontWeight={600}>{name}</text>
-        <text x={x + 12} y={y + 40} fill="#141312" fontSize={12} opacity={0.75}>{curto(value)}</text></>}
+      <rect x={x} y={y} width={width} height={height} rx={10} fill={CORES_CAT[index % CORES_CAT.length]} stroke="#FFFFFF" strokeWidth={3} />
+      {width > 90 && height > 44 && <><text x={x + 12} y={y + 22} fill={ESCUROS.has(index % 13) ? "#FFFFFF" : "#1C1B19"} fontSize={13} fontWeight={600}>{name}</text>
+        <text x={x + 12} y={y + 40} fill={ESCUROS.has(index % 13) ? "#FFFFFF" : "#1C1B19"} fontSize={12} opacity={0.75}>{curto(value)}</text></>}
     </g>
   );
 }
@@ -426,6 +461,7 @@ function Pagar({ d }) {
         <Filtro rotulo="Status" valor={f.status} opcoes={opc(d.cp, (r) => r.status)} onChange={(v) => setF({ ...f, status: v })} />
         <Filtro rotulo="Categoria" valor={f.categoria} opcoes={opc(d.cp, (r) => r.categoria)} onChange={(v) => setF({ ...f, categoria: v })} />
         <Filtro rotulo="Centro de custo" valor={f.centro} opcoes={opc(d.cp, (r) => r.centro_custo)} onChange={(v) => setF({ ...f, centro: v })} />
+        <ChipFiltro status={f.status} qtd={linhas.length} total={soma(linhas, (r) => r.valor)} rotulo="lançamentos" />
       </div>
       <div className="kpis">
         <Kpi titulo="Total lançado" valor={soma(linhas, (r) => r.valor)} nota={`${linhas.length} lançamentos`} />
@@ -516,7 +552,7 @@ function Inad({ d }) {
               </li>
             ))}
           </ul>
-          <Legenda itens={[["Recuperado", C.verde], ["Valor em cobrança", "#4A4540"]]} />
+          <Legenda itens={[["Recuperado", C.verde], ["Valor em cobrança", C.despesa]]} />
         </Bloco>
       </div>
       <div className="duas">
@@ -533,7 +569,7 @@ function Inad({ d }) {
 }
 
 /* ---------- Fluxo de caixa ---------- */
-const CENARIOS = { Otimista: C.verde, Base: C.ouroClaro, Pessimista: C.coral };
+const CENARIOS = { Otimista: C.verde, Base: C.escuro, Pessimista: C.coral };
 function Caixa({ d }) {
   const [cen, setCen] = useState("Base");
   const prev = d.fluxo.filter((f) => f.cenario === cen).sort((a, b) => a.mes.localeCompare(b.mes));
@@ -550,12 +586,12 @@ function Caixa({ d }) {
       )}
       <Bloco titulo="Saldo realizado e projeção" nota="A área clara mostra a distância entre o melhor e o pior cenário">
         <GraficoCaixa fluxo={d.fluxo} altura={380} />
-        <Legenda itens={[["Realizado", C.ouro], ["Base", C.ouroClaro], ["Otimista", C.verde, 1], ["Pessimista", C.coral, 1]]} />
+        <Legenda itens={[["Realizado", C.ouro], ["Base", C.escuro], ["Otimista", C.verde, 1], ["Pessimista", C.coral, 1]]} />
       </Bloco>
       <div className="seletor" role="tablist" aria-label="Cenário">
         {Object.keys(CENARIOS).map((c) => (
           <button key={c} role="tab" aria-selected={c === cen} className={c === cen ? "ativo" : ""} onClick={() => setCen(c)}>
-            <i style={{ background: CENARIOS[c] }} />{c}
+            {c === cen ? <IconeAnimado key={c} tipo={c === "Otimista" ? "sobe" : c === "Pessimista" ? "desce" : "estavel"} tam={22} /> : <i style={{ background: CENARIOS[c] }} />}{c}
           </button>
         ))}
       </div>
@@ -569,14 +605,14 @@ function Caixa({ d }) {
           <ComposedChart data={barras} stackOffset="sign" margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke={C.linha} />
             <XAxis dataKey="nome" {...eixo} /><YAxis {...eixo} tickFormatter={curto} width={78} />
-            <Tooltip content={<Dica fmt={(v) => brl(Math.abs(v))} />} cursor={{ fill: "rgba(201,169,110,.06)" }} />
+            <Tooltip content={<Dica fmt={(v) => brl(Math.abs(v))} />} cursor={{ fill: "rgba(176,138,74,.07)" }} />
             <ReferenceLine y={0} stroke={C.cinza} />
             <Bar dataKey="Entradas" stackId="s" fill={C.ouro} radius={[6, 6, 0, 0]} maxBarSize={34} isAnimationActive={false} />
-            <Bar dataKey="Saídas" stackId="s" fill="#4A4540" radius={[6, 6, 0, 0]} maxBarSize={34} isAnimationActive={false} />
+            <Bar dataKey="Saídas" stackId="s" fill={C.despesa} radius={[6, 6, 0, 0]} maxBarSize={34} isAnimationActive={false} />
             <Line dataKey="Saldo" stroke={CENARIOS[cen]} strokeWidth={2.5} dot={{ r: 3, fill: CENARIOS[cen] }} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
-        <Legenda itens={[["Entradas", C.ouro], ["Saídas", "#4A4540"], ["Saldo final", CENARIOS[cen]]]} />
+        <Legenda itens={[["Entradas", C.ouro], ["Saídas", C.despesa], ["Saldo final", CENARIOS[cen]]]} />
       </Bloco>
       <Bloco>
         <Tabela linhas={prev} colunas={[
