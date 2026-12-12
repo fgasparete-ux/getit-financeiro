@@ -4,7 +4,7 @@ import logoEscuro from "./logo-escuro.svg";
 import logoClaro from "./logo.svg";
 import {
   ResponsiveContainer, ComposedChart, AreaChart, Area, Line, Bar, BarChart, XAxis, YAxis, Tooltip,
-  CartesianGrid, ReferenceLine, Cell, Treemap, RadialBarChart, RadialBar, PolarAngleAxis,
+  CartesianGrid, ReferenceLine, ReferenceDot, Cell, Treemap, RadialBarChart, RadialBar, PolarAngleAxis,
 } from "recharts";
 
 /* ---------- paleta e formatação ---------- */
@@ -133,8 +133,9 @@ function Painel({ email, onEntrar }) {
       const [cli, forn, cr, cp, rec, fluxo] = res.map((r) => r.data);
       const nc = Object.fromEntries(cli.map((c) => [c.id, c.nome])), seg = Object.fromEntries(cli.map((c) => [c.id, c.segmento]));
       const nf = Object.fromEntries(forn.map((x) => [x.id, x.nome]));
+      const crPorId = Object.fromEntries(cr.map((r) => [r.id, r]));
       setD({
-        cli, forn, fluxo,
+        cli, forn, fluxo, crPorId,
         cr: cr.map((r) => ({ ...r, cliente: nc[r.cliente_id], segmento: seg[r.cliente_id] })),
         cp: cp.map((r) => ({ ...r, fornecedor: nf[r.fornecedor_id] })),
         rec: rec.map((r) => ({ ...r, cliente: nc[r.cliente_id] })),
@@ -233,6 +234,7 @@ function Dica({ active, payload, label, fmt = brl }) {
     </div>
   );
 }
+const CENARIOS_COR = { Otimista: "#4E8F64", Base: "#1C1B19", Pessimista: "#D0603F" };
 const eixo = { tick: { fill: C.cinza, fontSize: 11 }, axisLine: false, tickLine: false };
 const Status = ({ s }) => <span className={"pilula " + s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s/g, "-")}>{s}</span>;
 function Filtro({ rotulo, valor, opcoes, onChange }) {
@@ -257,19 +259,82 @@ function Tabela({ colunas, linhas }) {
     </div>
   );
 }
-function Barras({ itens, cor = C.ouro, fmt = curto, total }) {
+function Barras({ itens, cor = C.ouro, fmt = curto, total, onItem }) {
   const max = Math.max(...itens.map((i) => i.valor), 1);
   return (
-    <ul className="barras">
-      {itens.map((i) => (
-        <li key={i.nome}>
+    <ul className={"barras" + (onItem ? " clicavel" : "")}>
+      {itens.map((i) => {
+        const conteudo = <>
           <div className="barras-l"><span>{i.nome}</span><b>{fmt(i.valor)}{total ? <em> {pct(i.valor / total)}</em> : null}</b></div>
           <div className="barras-trilho"><div style={{ width: `${(i.valor / max) * 100}%`, background: cor }} /></div>
-        </li>
-      ))}
+        </>;
+        return <li key={i.nome}>{onItem ? <button onClick={() => onItem(i.nome)}>{conteudo}</button> : conteudo}</li>;
+      })}
     </ul>
   );
 }
+
+
+/* ---------- período (de / até) ---------- */
+const PRESETS = [["Tudo", null, null], ["2026", "2026-01", "2026-12"], ["Últimos 3 meses", "2026-09", "2026-11"], ["Este mês", "2026-12", "2026-12"]];
+const mesDe = (r, base, campos) => (base === "competencia" ? r.competencia : r[campos].slice(0, 7));
+function usePeriodo(linhasTodas, campoVenc) {
+  const meses = useMemo(() => [...new Set(linhasTodas.flatMap((r) => [r.competencia, r[campoVenc].slice(0, 7)]))].sort(), [linhasTodas, campoVenc]);
+  const [p, setP] = useState({ base: "vencimento", de: meses[0], ate: meses.at(-1) });
+  const filtra = (r) => { const m = mesDe(r, p.base, campoVenc); return m >= p.de && m <= p.ate; };
+  return { p, setP, meses, filtra };
+}
+function Periodo({ p, setP, meses, rotuloBase }) {
+  const aplica = ([, de, ate]) => setP({ ...p, de: de || meses[0], ate: ate || meses.at(-1) });
+  const ativo = PRESETS.find(([, de, ate]) => (de || meses[0]) === p.de && (ate || meses.at(-1)) === p.ate)?.[0];
+  return (
+    <div className="periodo">
+      <div className="periodo-linha">
+        <div className="segmentos" role="group" aria-label="Atalhos de período">
+          {PRESETS.map((x) => <button key={x[0]} className={ativo === x[0] ? "ativo" : ""} onClick={() => aplica(x)}>{x[0]}</button>)}
+        </div>
+        <label className="filtro mini"><span>De</span>
+          <select value={p.de} onChange={(e) => setP({ ...p, de: e.target.value, ate: e.target.value > p.ate ? e.target.value : p.ate })}>{meses.map((m) => <option key={m} value={m}>{mesNome(m)}</option>)}</select>
+        </label>
+        <label className="filtro mini"><span>Até</span>
+          <select value={p.ate} onChange={(e) => setP({ ...p, ate: e.target.value, de: e.target.value < p.de ? e.target.value : p.de })}>{meses.map((m) => <option key={m} value={m}>{mesNome(m)}</option>)}</select>
+        </label>
+        <div className="segmentos" role="group" aria-label="Data usada no filtro">
+          <button className={p.base === "vencimento" ? "ativo" : ""} onClick={() => setP({ ...p, base: "vencimento" })}>Por vencimento</button>
+          <button className={p.base === "competencia" ? "ativo" : ""} onClick={() => setP({ ...p, base: "competencia" })}>Por competência</button>
+        </div>
+      </div>
+      <p className="periodo-texto">Mostrando {p.base === "vencimento" ? `${rotuloBase} com vencimento` : `${rotuloBase} com competência`} de <b>{mesNome(p.de)}</b> a <b>{mesNome(p.ate)}</b></p>
+    </div>
+  );
+}
+
+/* ---------- gaveta com os títulos ---------- */
+function Gaveta({ aberta, titulo, sub, linhas, colunas, onFechar }) {
+  useEffect(() => {
+    if (!aberta) return;
+    const esc = (e) => e.key === "Escape" && onFechar();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [aberta, onFechar]);
+  if (!aberta) return null;
+  return (
+    <div className="gaveta-fundo" onClick={onFechar}>
+      <aside className="gaveta" role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()}>
+        <div className="gaveta-cab">
+          <div><h2>{titulo}</h2><p className="suave">{sub}</p></div>
+          <button className="fechar" onClick={onFechar} aria-label="Fechar">×</button>
+        </div>
+        <Tabela linhas={linhas} colunas={colunas} />
+      </aside>
+    </div>
+  );
+}
+const COLS_TITULOS = [
+  { t: "NF", f: (r) => r.nf ?? "—" }, { t: "Cliente", f: (r) => r.cliente }, { t: "Vencimento", f: (r) => data(r.data_vencimento) },
+  { t: "Atraso", n: 1, f: (r) => (r.dias_atraso ? `${r.dias_atraso} dias` : "—") }, { t: "Valor", n: 1, f: (r) => brl(r.valor) },
+  { t: "Recuperado", n: 1, f: (r) => brl(r.recuperado ?? r.valor_recebido) }, { t: "Etapa", f: (r) => r.etapa || "—" }, { t: "Status", f: (r) => <Status s={r.status} /> },
+];
 
 /* ---------- série do caixa (realizado + leque de cenários) ---------- */
 function serieCaixa(fluxo) {
@@ -281,7 +346,9 @@ function serieCaixa(fluxo) {
   if (ult) ["Otimista", "Base", "Pessimista"].forEach((c) => (m[ult.mes][c] = Number(ult.saldo_final)));
   return Object.values(m).sort((a, b) => a.mes.localeCompare(b.mes)).map((x) => ({ ...x, faixa: x.Otimista != null ? [x.Pessimista, x.Otimista] : null }));
 }
-function GraficoCaixa({ fluxo, altura = 340 }) {
+function GraficoCaixa({ fluxo, altura = 340, destaque }) {
+  const op = (c) => (!destaque || destaque === c ? 1 : 0.18);
+  const larg = (c, n) => (destaque === c ? 3.2 : n);
   const serie = serieCaixa(fluxo);
   const corte = fluxo.filter((f) => f.tipo === "Realizado").map((f) => f.mes).sort().at(-1);
   return (
@@ -297,11 +364,12 @@ function GraficoCaixa({ fluxo, altura = 340 }) {
         <Tooltip content={<Dica />} />
         <ReferenceLine y={0} stroke={C.coral} strokeDasharray="3 5" strokeOpacity=".7" />
         {corte && <ReferenceLine x={mesNome(corte)} stroke={C.cinza} strokeDasharray="2 4" label={{ value: "hoje", fill: C.cinza, fontSize: 11, position: "insideTopRight" }} />}
-        <Area dataKey="faixa" name="Faixa de cenários" stroke="none" fill="url(#gFaixa)" isAnimationActive={false} />
+        <Area dataKey="faixa" name="Faixa de cenários" stroke="none" fill="url(#gFaixa)" fillOpacity={destaque ? 0.45 : 1} isAnimationActive={false} />
         <Area dataKey="Realizado" name="Realizado" stroke={C.ouro} strokeWidth={2.5} fill="url(#gReal)" isAnimationActive={false} dot={false} />
-        <Line dataKey="Otimista" name="Otimista" stroke={C.verde} strokeWidth={1.5} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
-        <Line dataKey="Base" name="Base" stroke={C.escuro} strokeWidth={2.5} dot={false} isAnimationActive={false} />
-        <Line dataKey="Pessimista" name="Pessimista" stroke={C.coral} strokeWidth={1.5} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
+        <Line dataKey="Otimista" name="Otimista" stroke={C.verde} strokeOpacity={op("Otimista")} strokeWidth={larg("Otimista", 1.5)} strokeDasharray={destaque === "Otimista" ? "0" : "4 4"} dot={false} isAnimationActive={false} />
+        <Line dataKey="Base" name="Base" stroke={C.escuro} strokeOpacity={op("Base")} strokeWidth={larg("Base", 2.5)} dot={false} isAnimationActive={false} />
+        {destaque && (() => { const ult = serie.at(-1); const v = ult?.[destaque]; return v != null ? <ReferenceDot x={ult.nome} y={v} r={6} fill={CENARIOS_COR[destaque]} stroke="#fff" strokeWidth={2} label={{ value: curto(v), position: "left", fill: CENARIOS_COR[destaque], fontSize: 13, fontWeight: 700 }} /> : null; })()}
+        <Line dataKey="Pessimista" name="Pessimista" stroke={C.coral} strokeOpacity={op("Pessimista")} strokeWidth={larg("Pessimista", 1.5)} strokeDasharray={destaque === "Pessimista" ? "0" : "4 4"} dot={false} isAnimationActive={false} />
       </ComposedChart>
     </ResponsiveContainer>
   );
@@ -325,7 +393,8 @@ function Visao({ d, ir }) {
   const faixas = [["A vencer", (r) => r.status === "A vencer"], ["1 a 30 dias", (r) => r.status !== "A vencer" && r.dias_atraso <= 30],
     ["31 a 90 dias", (r) => r.dias_atraso > 30 && r.dias_atraso <= 90], ["91 a 180 dias", (r) => r.dias_atraso > 90 && r.dias_atraso <= 180], ["Mais de 180 dias", (r) => r.dias_atraso > 180]];
   const cores = [C.verde, C.ouroClaro, C.ouro, C.coral, "#A8483A"];
-  const aging = faixas.map(([n, f], i) => ({ nome: n, valor: soma(abertoR.filter(f), aberto), cor: cores[i] }));
+  const aging = faixas.map(([n, f], i) => ({ nome: n, valor: soma(abertoR.filter(f), aberto), cor: cores[i], linhas: abertoR.filter(f) }));
+  const [faixaAberta, setFaixaAberta] = useState(null);
   const mensal = useMemo(() => {
     const m = {};
     cr26.forEach((r) => { (m[r.competencia] ??= { k: r.competencia, nome: mesNome(r.competencia), Receita: 0, Despesa: 0 }).Receita += Number(r.valor); });
@@ -357,7 +426,10 @@ function Visao({ d, ir }) {
       </div>
       <Bloco titulo="Envelhecimento da carteira" nota={`${curto(aReceber)} em aberto por faixa de atraso`} classe="largo">
         <div className="aging">{aging.map((a) => <div key={a.nome} style={{ flex: Math.max(a.valor, aReceber * 0.04), background: a.cor }} title={`${a.nome}: ${brl(a.valor)}`} />)}</div>
-        <div className="aging-leg">{aging.map((a) => <div key={a.nome}><span><i style={{ background: a.cor }} />{a.nome}</span><b>{curto(a.valor)}</b><em>{pct(a.valor / aReceber, 0)}</em></div>)}</div>
+        <div className="aging-leg">{aging.map((a) => <button key={a.nome} onClick={() => setFaixaAberta(a)}><span><i style={{ background: a.cor }} />{a.nome}</span><b>{curto(a.valor)}</b><em>{pct(a.valor / aReceber, 0)} · ver {a.linhas.length} títulos</em></button>)}</div>
+        <Gaveta aberta={!!faixaAberta} titulo={faixaAberta ? `Títulos ${faixaAberta.nome.toLowerCase()}` : ""} sub={faixaAberta ? `${faixaAberta.linhas.length} títulos, ${brl(faixaAberta.valor)} em aberto` : ""}
+          linhas={faixaAberta ? [...faixaAberta.linhas].sort((a, b) => b.dias_atraso - a.dias_atraso || b.valor - a.valor) : []}
+          colunas={[COLS_TITULOS[0], COLS_TITULOS[1], COLS_TITULOS[2], COLS_TITULOS[3], { t: "Em aberto", n: 1, f: (r) => brl(aberto(r)) }, COLS_TITULOS[7]]} onFechar={() => setFaixaAberta(null)} />
       </Bloco>
       <Bloco titulo="Receita e despesa por mês" nota="Por competência, em 2026" classe="largo">
         <ResponsiveContainer width="100%" height={260}>
@@ -386,8 +458,9 @@ function Visao({ d, ir }) {
 /* ---------- Contas a receber ---------- */
 function Receber({ d }) {
   const [f, setF] = useState({ status: "", cliente: "", segmento: "" });
-  const linhas = useMemo(() => d.cr.filter((r) => (!f.status || r.status === f.status) && (!f.cliente || r.cliente === f.cliente) && (!f.segmento || r.segmento === f.segmento))
-    .sort((a, b) => b.data_vencimento.localeCompare(a.data_vencimento)), [d, f]);
+  const per = usePeriodo(d.cr, "data_vencimento");
+  const linhas = useMemo(() => d.cr.filter((r) => per.filtra(r) && (!f.status || r.status === f.status) && (!f.cliente || r.cliente === f.cliente) && (!f.segmento || r.segmento === f.segmento))
+    .sort((a, b) => b.data_vencimento.localeCompare(a.data_vencimento)), [d, f, per.p]);
   const mensal = useMemo(() => {
     const m = {};
     linhas.forEach((r) => { const x = (m[r.competencia] ??= { k: r.competencia, nome: mesNome(r.competencia), Faturado: 0, Recebido: 0 }); x.Faturado += Number(r.valor); x.Recebido += Number(r.valor_recebido); });
@@ -397,6 +470,7 @@ function Receber({ d }) {
   const pontuais = linhas.filter((r) => r.status === "Recebido").length, pagas = linhas.filter((r) => r.data_recebimento).length;
   return (
     <>
+      <Periodo {...per} rotuloBase="faturas" />
       <div className="filtros">
         <Filtro rotulo="Status" valor={f.status} opcoes={opc(d.cr, (r) => r.status)} onChange={(v) => setF({ ...f, status: v })} />
         <Filtro rotulo="Segmento" valor={f.segmento} opcoes={opc(d.cr, (r) => r.segmento)} onChange={(v) => setF({ ...f, segmento: v })} />
@@ -451,12 +525,14 @@ function Celula(props) {
 }
 function Pagar({ d }) {
   const [f, setF] = useState({ status: "", categoria: "", centro: "" });
-  const linhas = useMemo(() => d.cp.filter((r) => (!f.status || r.status === f.status) && (!f.categoria || r.categoria === f.categoria) && (!f.centro || r.centro_custo === f.centro))
-    .sort((a, b) => b.data_vencimento.localeCompare(a.data_vencimento)), [d, f]);
+  const per = usePeriodo(d.cp, "data_vencimento");
+  const linhas = useMemo(() => d.cp.filter((r) => per.filtra(r) && (!f.status || r.status === f.status) && (!f.categoria || r.categoria === f.categoria) && (!f.centro || r.centro_custo === f.centro))
+    .sort((a, b) => b.data_vencimento.localeCompare(a.data_vencimento)), [d, f, per.p]);
   const cats = agrupar(linhas, "categoria", (r) => r.valor).map((c) => ({ name: c.nome, size: c.valor }));
   const proximos = d.cp.filter((r) => ["A vencer", "Vencido"].includes(r.status)).sort((a, b) => a.data_vencimento.localeCompare(b.data_vencimento));
   return (
     <>
+      <Periodo {...per} rotuloBase="contas" />
       <div className="filtros">
         <Filtro rotulo="Status" valor={f.status} opcoes={opc(d.cp, (r) => r.status)} onChange={(v) => setF({ ...f, status: v })} />
         <Filtro rotulo="Categoria" valor={f.categoria} opcoes={opc(d.cp, (r) => r.categoria)} onChange={(v) => setF({ ...f, categoria: v })} />
@@ -517,6 +593,14 @@ function Inad({ d }) {
   });
   const maxE = Math.max(...etapas.map((e) => e.original), 1);
   const devedores = agrupar(abertos, "cliente", (r) => r.valor_original - r.valor_recuperado).slice(0, 6);
+  const [sel, setSel] = useState(null);
+  const titulos = (lista) => lista.map((r) => { const f = d.crPorId[r.conta_receber_id] || {}; return { ...f, id: r.id, cliente: r.cliente, valor: r.valor_original, recuperado: r.valor_recuperado, etapa: r.etapa, status: r.status }; })
+    .sort((a, b) => (b.dias_atraso || 0) - (a.dias_atraso || 0));
+  const abrir = (tipo, nome) => {
+    const lista = tipo === "etapa" ? d.rec.filter((r) => r.etapa === nome) : abertos.filter((r) => r.cliente === nome);
+    setSel({ titulo: tipo === "etapa" ? `Etapa: ${nome}` : nome, linhas: titulos(lista),
+      sub: `${lista.length} títulos, ${brl(soma(lista, (r) => r.valor_original))} em cobrança, ${brl(soma(lista, (r) => r.valor_recuperado))} recuperado` });
+  };
   return (
     <>
       <div className="kpis">
@@ -541,7 +625,7 @@ function Inad({ d }) {
         <Bloco titulo="Funil de cobrança" nota="Valor que passou por cada etapa e quanto foi recuperado nela">
           <ul className="funil">
             {etapas.map((e) => (
-              <li key={e.nome}>
+              <li key={e.nome} role="button" tabIndex={0} onClick={() => abrir("etapa", e.nome)} onKeyDown={(k) => (k.key === "Enter" || k.key === " ") && abrir("etapa", e.nome)}>
                 <div className="funil-l"><span>{e.nome}</span><em>{e.qtd} faturas</em></div>
                 <div className="funil-trilho">
                   <div className="funil-total" style={{ width: `${(e.original / maxE) * 100}%` }}>
@@ -553,10 +637,12 @@ function Inad({ d }) {
             ))}
           </ul>
           <Legenda itens={[["Recuperado", C.verde], ["Valor em cobrança", C.despesa]]} />
+          <p className="dica-clique">Toque numa etapa para ver os títulos.</p>
         </Bloco>
       </div>
       <div className="duas">
-        <Bloco titulo="Maiores devedores" nota="Saldo em aberto por cliente"><Barras itens={devedores} cor={C.coral} /></Bloco>
+        <Bloco titulo="Maiores devedores" nota="Saldo em aberto por cliente. Toque num cliente para ver os títulos."><Barras itens={devedores} cor={C.coral} onItem={(n) => abrir("cliente", n)} /></Bloco>
+        <Gaveta aberta={!!sel} titulo={sel?.titulo} sub={sel?.sub} linhas={sel?.linhas || []} colunas={COLS_TITULOS} onFechar={() => setSel(null)} />
         <Bloco titulo="Carteira em recuperação" nota="Entradas mais recentes primeiro">
           <Tabela linhas={[...d.rec].sort((a, b) => b.data_entrada_cobranca.localeCompare(a.data_entrada_cobranca))} colunas={[
             { t: "Cliente", f: (r) => r.cliente }, { t: "Entrada", f: (r) => data(r.data_entrada_cobranca) }, { t: "Etapa", f: (r) => r.etapa },
@@ -584,17 +670,17 @@ function Caixa({ d }) {
           <p>No cenário <b>pessimista</b> o caixa fica negativo a partir de <b>{mesNome(negativo.mes)}</b>. O que pesa é a renovação anual de licenças de R$ 640 mil em 15/01/2027, somada a uma queda de 10% na receita.</p>
         </div>
       )}
-      <Bloco titulo="Saldo realizado e projeção" nota="A área clara mostra a distância entre o melhor e o pior cenário">
-        <GraficoCaixa fluxo={d.fluxo} altura={380} />
+      <Bloco titulo="Saldo realizado e projeção" nota="Escolha um cenário para destacá-lo. A área clara mostra a distância entre o melhor e o pior.">
+        <div className="seletor" role="tablist" aria-label="Cenário">
+          {Object.keys(CENARIOS).map((c) => (
+            <button key={c} role="tab" aria-selected={c === cen} className={c === cen ? "ativo" : ""} onClick={() => setCen(c)}>
+              {c === cen ? <IconeAnimado key={c} tipo={c === "Otimista" ? "sobe" : c === "Pessimista" ? "desce" : "estavel"} tam={22} /> : <i style={{ background: CENARIOS[c] }} />}{c}
+            </button>
+          ))}
+        </div>
+        <GraficoCaixa fluxo={d.fluxo} altura={380} destaque={cen} />
         <Legenda itens={[["Realizado", C.ouro], ["Base", C.escuro], ["Otimista", C.verde, 1], ["Pessimista", C.coral, 1]]} />
       </Bloco>
-      <div className="seletor" role="tablist" aria-label="Cenário">
-        {Object.keys(CENARIOS).map((c) => (
-          <button key={c} role="tab" aria-selected={c === cen} className={c === cen ? "ativo" : ""} onClick={() => setCen(c)}>
-            {c === cen ? <IconeAnimado key={c} tipo={c === "Otimista" ? "sobe" : c === "Pessimista" ? "desce" : "estavel"} tam={22} /> : <i style={{ background: CENARIOS[c] }} />}{c}
-          </button>
-        ))}
-      </div>
       <div className="kpis">
         <Kpi titulo="Saldo inicial em dez/26" valor={ini} />
         <Kpi titulo="Saldo final em jun/27" valor={fim} tom={fim < 0 ? "ruim" : fim > ini ? "bom" : ""} nota={`${fim >= ini ? "+" : "−"}${curto(Math.abs(fim - ini))} no período`} />
