@@ -17,6 +17,10 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",
-    "vite": "^5.4.0"
-  }
+    "vite": "^5.4.0",
+    "rollup-plugin-obfuscator": "^1.1.0",
+    "javascript-obfuscator": "^4.2.2"
+  },
+  "license": "UNLICENSED",
+  "author": "Fernanda Gasparete"
 }
