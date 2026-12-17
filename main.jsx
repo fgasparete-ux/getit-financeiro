@@ -13,4 +13,9 @@ document.addEventListener("pointermove", (e) => {
   const r = card.getBoundingClientRect();
   card.style.setProperty("--mx", `${e.clientX - r.left}px`);
   card.style.setProperty("--my", `${e.clientY - r.top}px`);
+  if (card.classList.contains("kpi")) {
+    // inclinação 3D leve (até 8 graus)
+    card.style.setProperty("--rx", `${((e.clientX - r.left) / r.width - 0.5) * 16}deg`);
+    card.style.setProperty("--ry", `${(0.5 - (e.clientY - r.top) / r.height) * 16}deg`);
+  }
 }, { passive: true });
